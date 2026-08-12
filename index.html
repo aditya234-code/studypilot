@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyPilot — AI Study Planner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">📚 StudyPilot</div>
+    <div class="tag">Smart Study Planner</div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <p class="eyebrow">YOUR PERSONAL STUDY PLANNER</p>
+      <h1>Plan less. <span>Study smarter.</span></h1>
+      <p>Exam date, subjects aur daily study time डालो — StudyPilot tumhare liye ek simple daily plan banayega.</p>
+    </section>
+
+    <section class="card" id="setupCard">
+      <h2>🎯 Create your plan</h2>
+      <div class="grid">
+        <label>Exam name
+          <input id="examName" placeholder="e.g. Class 10 Science">
+        </label>
+        <label>Exam date
+          <input id="examDate" type="date">
+        </label>
+        <label>Daily study hours
+          <input id="hours" type="number" min="1" max="12" value="3">
+        </label>
+        <label>Subjects
+          <input id="subjects" placeholder="Maths, Science, English">
+        </label>
+      </div>
+      <button id="createBtn">✨ Create Study Plan</button>
+      <p class="error" id="error"></p>
+    </section>
+
+    <section class="card hidden" id="planCard">
+      <div class="planHead">
+        <div>
+          <p class="eyebrow">YOUR PLAN</p>
+          <h2 id="planTitle"></h2>
+          <p id="planMeta"></p>
+        </div>
+        <button class="secondary" id="resetBtn">Start over</button>
+      </div>
+
+      <div class="progressWrap">
+        <div class="progressText"><b id="progressPercent">0%</b> completed</div>
+        <div class="progress"><div id="progressBar"></div></div>
+      </div>
+
+      <h3>Today's tasks</h3>
+      <div id="tasks"></div>
+    </section>
+  </main>
+
+  <footer>StudyPilot MVP • Built for learning & testing</footer>
+  <script src="script.js"></script>
+</body>
+</html>
