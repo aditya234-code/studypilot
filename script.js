@@ -1,81 +1,14 @@
-const $ = id => document.getElementById(id);
-const STORAGE = "studypilot_mvp";
-
-function daysLeft(dateStr){
-  const today = new Date(); today.setHours(0,0,0,0);
-  const date = new Date(dateStr + "T00:00:00");
-  return Math.max(1, Math.ceil((date-today)/86400000));
-}
-
-function makeTasks(subjects, hours){
-  const blocks = Math.max(1, Math.floor(Number(hours)));
-  const tasks = [];
-  const slots = ["6:00–7:00 AM","10:00–11:00 AM","2:00–3:00 PM","5:00–6:00 PM","7:00–8:00 PM","9:00–10:00 PM"];
-  for(let i=0;i<blocks;i++){
-    tasks.push({
-      id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+i),
-      name: subjects[i % subjects.length] + " — focused study",
-      time: slots[i % slots.length],
-      done:false
-    });
-  }
-  tasks.push({
-    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+99),
-    name: "Quick revision + recall",
-    time: "Last 20–30 min",
-    done:false
-  });
-  return tasks;
-}
-
-function save(data){localStorage.setItem(STORAGE, JSON.stringify(data))}
-function load(){try{return JSON.parse(localStorage.getItem(STORAGE))}catch{return null}}
-
-function render(data){
-  $("setupCard").classList.add("hidden");
-  $("planCard").classList.remove("hidden");
-  $("planTitle").textContent = data.examName;
-  $("planMeta").textContent = `${data.subjects.join(", ")} • ${daysLeft(data.examDate)} day(s) left`;
-  const tasks = $("tasks"); tasks.innerHTML = "";
-  data.tasks.forEach(t=>{
-    const row=document.createElement("div");
-    row.className="task"+(t.done?" done":"");
-    row.innerHTML=`<input type="checkbox" ${t.done?"checked":""} aria-label="Complete task">
-      <span class="taskName">${t.name}</span><span class="taskTime">${t.time}</span>`;
-    row.querySelector("input").addEventListener("change",e=>{
-      t.done=e.target.checked; save(data); render(data);
-    });
-    tasks.appendChild(row);
-  });
-  const total=data.tasks.length, done=data.tasks.filter(x=>x.done).length;
-  const pct=Math.round(done/total*100);
-  $("progressPercent").textContent=pct+"%";
-  $("progressBar").style.width=pct+"%";
-}
-
-$("createBtn").addEventListener("click",()=>{
-  const examName=$("examName").value.trim();
-  const examDate=$("examDate").value;
-  const hours=$("hours").value;
-  const subjects=$("subjects").value.split(",").map(x=>x.trim()).filter(Boolean);
-  if(!examName || !examDate || !hours || !subjects.length){
-    $("error").textContent="Please sab fields fill karo.";
-    return;
-  }
-  if(new Date(examDate+"T00:00:00") < new Date(new Date().toDateString())){
-    $("error").textContent="Exam date future mein choose karo.";
-    return;
-  }
-  $("error").textContent="";
-  const data={examName,examDate,hours,subjects,tasks:makeTasks(subjects,hours)};
-  save(data); render(data);
-});
-
-$("resetBtn").addEventListener("click",()=>{
-  localStorage.removeItem(STORAGE);
-  $("planCard").classList.add("hidden");
-  $("setupCard").classList.remove("hidden");
-});
-
-const existing=load();
-if(existing) render(existing);
+const $=x=>document.getElementById(x),KEY="studypilot_v2";let chapters=[],plan=null;
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+function save(){localStorage.setItem(KEY,JSON.stringify({chapters,plan}))}
+function load(){try{let x=JSON.parse(localStorage.getItem(KEY));if(x){chapters=x.chapters||[];plan=x.plan||null}}catch{}}
+function renderList(){$("list").innerHTML=chapters.map((c,i)=>`<div class="chapter"><span class="name"><b>${esc(c.subject)}</b> — ${esc(c.name)} <small>${["","🟢 Easy","🟡 Medium","🔴 Hard"][c.diff]}</small></span><button class="remove" onclick="removeChapter(${i})">Remove</button></div>`).join("")}
+window.removeChapter=i=>{chapters.splice(i,1);renderList();save()};
+$("add").onclick=()=>{let subject=$("sub").value.trim(),name=$("chap").value.trim(),diff=+$("diff").value;if(!subject||!name){$("err").textContent="Subject aur chapter dono bharo.";return}chapters.push({subject,name,diff});$("sub").value="";$("chap").value="";$("err").textContent="";renderList();save()};
+function daysLeft(){let a=new Date();a.setHours(0,0,0,0);return Math.max(1,Math.ceil((new Date(plan.date+"T00:00:00")-a)/86400000))}
+function makePlan(){let exam=$("exam").value.trim(),date=$("date").value,hours=+$("hours").value;if(!exam||!date||!hours||!chapters.length){$("err").textContent="Exam details aur kam se kam 1 chapter add karo.";return}if(new Date(date+"T00:00:00")<=new Date()){ $("err").textContent="Future exam date choose karo.";return}let now=new Date();now.setHours(0,0,0,0);let days=Math.max(1,Math.ceil((new Date(date+"T00:00:00")-now)/86400000));let arr=Array.from({length:days},(_,i)=>({date:new Date(now.getTime()+i*86400000).toISOString(),tasks:[]}));let sorted=[...chapters].sort((a,b)=>b.diff-a.diff);sorted.forEach((c,i)=>arr[Math.min(days-1,Math.floor(i*days/sorted.length))].tasks.push({...c,done:false,moved:false}));plan={exam,date,hours,schedule:arr};save();renderPlan()}
+function renderPlan(){$("setup").classList.add("hidden");$("result").classList.remove("hidden");$("title").textContent=plan.exam;$("meta").textContent=`${chapters.length} chapters • ${plan.hours} hour(s)/day`;let all=plan.schedule.flatMap(x=>x.tasks),done=all.filter(x=>x.done).length,p=all.length?Math.round(done/all.length*100):0;$("days").textContent=daysLeft();$("total").textContent=chapters.length;$("pct").textContent=p+"%";$("bar").style.width=p+"%";$("schedule").innerHTML=plan.schedule.map((d,di)=>{if(!d.tasks.length)return "";let dt=new Date(d.date);let title=dt.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});return `<div class="day"><div class="dayhead"><span>Day ${di+1} — ${title}</span><span>${d.tasks.filter(t=>t.done).length}/${d.tasks.length}</span></div>${d.tasks.map((t,ti)=>`<div class="task ${t.done?"done":""}"><input type="checkbox" ${t.done?"checked":""} onchange="toggle(${di},${ti},this.checked)"><span class="text"><b>${esc(t.subject)}</b> — ${esc(t.name)}</span><span>${["","🟢","🟡","🔴"][t.diff]} ${t.moved?'<small class="move">moved</small>':""}</span></div>`).join("")}</div>`}).join("")}
+window.toggle=(d,t,v)=>{plan.schedule[d].tasks[t].done=v;save();renderPlan()};
+$("reschedule").onclick=()=>{let now=new Date();now.setHours(0,0,0,0);let missed=[];plan.schedule.forEach(d=>{if(new Date(d.date)<now)d.tasks=d.tasks.filter(t=>{if(!t.done){missed.push({...t,moved:true});return false}return true})});if(!missed.length){alert("Koi missed task nahi hai. 👍");return}let future=plan.schedule.filter(d=>new Date(d.date)>=now),i=0;missed.forEach(t=>{while(i<future.length&&future[i].tasks.length>=Math.max(1,plan.hours))i++;let target=future[Math.min(i,future.length-1)];target.tasks.push(t)});save();renderPlan()};
+$("clear").onclick=()=>{if(confirm("Current plan clear karna hai?")){localStorage.removeItem(KEY);location.reload()}};
+$("edit").onclick=()=>{$("result").classList.add("hidden");$("setup").classList.remove("hidden")};$("generate").onclick=makePlan;load();renderList();if(plan)renderPlan();
